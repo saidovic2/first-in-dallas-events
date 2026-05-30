@@ -20,6 +20,7 @@ Every received event type is logged whether processed or skipped.
 """
 
 import logging
+import re
 from datetime import datetime, timezone
 from decimal import Decimal
 
@@ -32,6 +33,7 @@ from database import get_db, SessionLocal
 from models.event import Event
 from models.featured_slot import FeaturedSlot
 from pricing import STRIPE_PRODUCT_TAG, FEATURED_PRICE_USD
+from utils.email import send_email, render_template
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -156,6 +158,7 @@ def _handle_checkout_completed(session: dict, db: Session) -> int | None:
             "checkout.session.completed: event_id=%s published; featured=%s plan=%s",
             event_id, featured, plan,
         )
+        _send_payment_emails(session, db_event, plan, featured)
         return event_id  # caller will trigger WP publish as background task
 
     except Exception as exc:
@@ -165,6 +168,88 @@ def _handle_checkout_completed(session: dict, db: Session) -> int | None:
             event_id, exc,
         )
         raise HTTPException(status_code=500, detail="DB write failed — Stripe will retry")
+
+
+def _slugify(text: str) -> str:
+    text = text.lower().strip()
+    text = re.sub(r"[^\w\s-]", "", text)
+    text = re.sub(r"[\s_]+", "-", text)
+    return re.sub(r"-+", "-", text).strip("-")
+
+
+def _send_payment_emails(session: dict, db_event, plan: str, featured: bool) -> None:
+    """Render and send organizer confirmation + internal alert after a successful publish.
+    Never raises — email failures must not affect the 200 already returned to Stripe."""
+    try:
+        organizer_email = db_event.organizer_email
+        if not organizer_email:
+            logger.warning(
+                "_send_payment_emails: no organizer_email on event_id=%s — skipping", db_event.id
+            )
+            return
+
+        # Shared context values
+        start_at = db_event.start_at
+        event_start_date = (
+            f"{start_at.strftime('%B')} {start_at.day}, {start_at.year}" if start_at else "TBD"
+        )
+        event_url = f"https://firstindallas.com/events/{_slugify(db_event.title)}-{db_event.id}/"
+
+        # Amount from Stripe session (cents → dollars)
+        amount_cents = session.get("amount_total") or 0
+        amount = f"{amount_cents / 100:.2f}"
+
+        # Stripe dashboard deep-link (test vs live detected from session ID prefix)
+        session_id = session.get("id", "")
+        path_prefix = "test/" if session_id.startswith("cs_test_") else ""
+        stripe_session_url = (
+            f"https://dashboard.stripe.com/{path_prefix}checkout/sessions/{session_id}"
+        )
+
+        mode = session.get("mode", "payment")
+
+        # ── Organizer confirmation ────────────────────────────────────────────
+        if mode == "payment":
+            html = render_template(
+                "submission_confirmation.html",
+                event_title=db_event.title,
+                plan="single",
+                featured=featured,
+                event_start_date=event_start_date,
+                event_url=event_url,
+            )
+            send_email(organizer_email, "Your event is live on First in Dallas", html)
+        else:
+            html = render_template(
+                "subscription_confirmation.html",
+                featured=featured,
+                event_title=db_event.title,
+                hub_url=settings.HUB_URL,
+            )
+            send_email(organizer_email, "Your unlimited plan is active", html)
+
+        # ── Internal alert (both modes) ───────────────────────────────────────
+        alert_html = render_template(
+            "internal_alert.html",
+            plan=plan,
+            featured=featured,
+            amount=amount,
+            organizer_email=organizer_email,
+            event_title=db_event.title,
+            event_id=db_event.id,
+            stripe_session_url=stripe_session_url,
+        )
+        send_email(
+            settings.INTERNAL_ALERT_EMAIL,
+            f"💰 FiD payment: ${amount} — {plan}",
+            alert_html,
+        )
+
+    except Exception as exc:
+        logger.error(
+            "_send_payment_emails: unexpected error for event_id=%s: %s",
+            db_event.id, exc, exc_info=True,
+        )
 
 
 async def _notify_fid_main_background(event_id: int) -> None:
