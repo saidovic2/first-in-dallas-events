@@ -39,6 +39,11 @@ class Settings(BaseSettings):
     STRIPE_PRICE_UNLIMITED: Optional[str] = None     # price_... recurring $49/mo subscription
     STRIPE_PRICE_FEATURED: Optional[str] = None      # price_... one-time $29 featured add-on
 
+    # Resend email
+    RESEND_API_KEY: Optional[str] = None
+    RESEND_FROM: str = "First in Dallas <hello@firstindallas.com>"
+    INTERNAL_ALERT_EMAIL: str = "insider@firstindallas.com"
+
     # Hub origin — used for Stripe success/cancel redirect URLs
     HUB_URL: str = "http://localhost:3001"
 
