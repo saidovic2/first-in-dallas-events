@@ -160,7 +160,7 @@ async def send_featured_upsell_emails():
     """Every 5 min: email organizers who submitted 30+ min ago without featured."""
     db = SessionLocal()
     try:
-        cutoff = datetime.now(timezone.utc) - timedelta(minutes=2)  # TESTING: restore to 30 before Section 6
+        cutoff = datetime.now(timezone.utc) - timedelta(minutes=30)
 
         paid_event_ids = db.query(FeaturedSlot.event_id).filter(
             FeaturedSlot.payment_status == "PAID"
@@ -289,9 +289,9 @@ def start_scheduler():
     # Featured upsell emails: every 5 minutes
     scheduler.add_job(
         send_featured_upsell_emails,
-        CronTrigger(minute='*/1', timezone='America/Chicago'),  # TESTING: restore to */5 before Section 6
+        CronTrigger(minute='*/5', timezone='America/Chicago'),
         id='featured_upsell_emails',
-        name='Featured Upsell Email Check (TESTING: every 1 min — restore to */5 before Section 6)',
+        name='Featured Upsell Email Check (every 5 min)',
         replace_existing=True
     )
     
