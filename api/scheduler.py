@@ -6,7 +6,7 @@ Runs 2x daily: 8 AM and 6 PM Central Time
 import os
 import asyncio
 import logging
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 import redis
@@ -14,6 +14,8 @@ import json
 from sqlalchemy.orm import Session
 from database import SessionLocal
 from models.event import Event
+from models.featured_slot import FeaturedSlot
+from utils.email import send_email, render_template
 # WordPress push removed post-cutover; api/utils/wordpress.py retained
 # if re-enabling is ever needed.
 
@@ -154,6 +156,68 @@ async def auto_publish_new_events():
         db.close()
 
 
+async def send_featured_upsell_emails():
+    """Every 5 min: email organizers who submitted 30+ min ago without featured."""
+    db = SessionLocal()
+    try:
+        cutoff = datetime.now(timezone.utc) - timedelta(minutes=30)
+
+        paid_event_ids = db.query(FeaturedSlot.event_id).filter(
+            FeaturedSlot.payment_status == "PAID"
+        )
+
+        candidates = db.query(Event).filter(
+            Event.status == "PUBLISHED",
+            Event.source_type == "organizer_submission",
+            Event.created_at <= cutoff,
+            Event.upsell_sent_at == None,
+            Event.id.notin_(paid_event_ids),
+        ).all()
+
+        if not candidates:
+            return
+
+        logger.info("📧 Featured upsell: %d events due", len(candidates))
+
+        for event in candidates:
+            if not event.organizer_email:
+                logger.warning("  event_id=%s has no organizer_email — marking sent to skip", event.id)
+                event.upsell_sent_at = datetime.now(timezone.utc)
+                db.commit()
+                continue
+
+            start_at = event.start_at
+            event_start_date = (
+                f"{start_at.strftime('%B')} {start_at.day}, {start_at.year}"
+                if start_at else "TBD"
+            )
+            featured_upgrade_url = (
+                f"https://hub.firstindallas.com?event_id={event.id}&featured=true"
+            )
+
+            html = render_template(
+                "featured_upsell.html",
+                event_title=event.title,
+                event_start_date=event_start_date,
+                featured_upgrade_url=featured_upgrade_url,
+            )
+
+            success = send_email(event.organizer_email, "Want more eyes on your event?", html)
+
+            if success:
+                event.upsell_sent_at = datetime.now(timezone.utc)
+                db.commit()
+                logger.info("  ✓ Upsell sent: event_id=%s to=%s", event.id, event.organizer_email)
+            else:
+                logger.error("  ✗ Upsell send failed: event_id=%s — will retry next run", event.id)
+
+    except Exception as exc:
+        logger.error("send_featured_upsell_emails error: %s", exc)
+        db.rollback()
+    finally:
+        db.close()
+
+
 async def cleanup_old_events():
     """Clean up events from yesterday and earlier (Dallas/Central Time)"""
     logger.info("\n🧹 Running maintenance: Cleaning old events...")
@@ -221,6 +285,15 @@ def start_scheduler():
         name='Daily Event Cleanup - Keep Today (2 AM CT)',
         replace_existing=True
     )
+
+    # Featured upsell emails: every 5 minutes
+    scheduler.add_job(
+        send_featured_upsell_emails,
+        CronTrigger(minute='*/5', timezone='America/Chicago'),
+        id='featured_upsell_emails',
+        name='Featured Upsell Email Check (every 5 min)',
+        replace_existing=True
+    )
     
     scheduler.start()
     logger.info("="*80)
@@ -230,6 +303,7 @@ def start_scheduler():
     logger.info("  - Hourly Sync: Every hour at :00 (CT)")
     logger.info("  - Hourly Auto-Publish: Every hour at :30 (CT)")
     logger.info("  - Daily Cleanup: 2:00 AM Central Time")
+    logger.info("  - Featured Upsell Emails: Every 5 minutes")
     logger.info("="*80)
     logger.info("\n✓ Scheduler is now running in background...")
     logger.info("✓ Events will auto-sync and publish EVERY HOUR")

@@ -60,6 +60,8 @@ class Event(Base):
     featured_tier = Column(String(20))
     featured_until = Column(DateTime(timezone=True))
     
+    upsell_sent_at = Column(DateTime(timezone=True), nullable=True)
+
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
     

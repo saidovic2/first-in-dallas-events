@@ -21,6 +21,16 @@ async def startup_event():
         "ALTER TABLE events ADD COLUMN IF NOT EXISTS organizer_id VARCHAR",
         "ALTER TABLE events ADD COLUMN IF NOT EXISTS organizer_email VARCHAR",
         "CREATE INDEX IF NOT EXISTS ix_events_organizer_id ON events (organizer_id)",
+        "ALTER TABLE events ADD COLUMN IF NOT EXISTS upsell_sent_at TIMESTAMPTZ NULL",
+        # Backfill: mark pre-existing published submissions as done so the scheduler
+        # doesn't blast them with upsell emails on first deploy.
+        # Safe to run on every startup — only touches rows where upsell_sent_at IS NULL
+        # AND the event is >2 hours old (i.e. well outside the 30-min upsell window).
+        """UPDATE events SET upsell_sent_at = NOW()
+           WHERE source_type = 'organizer_submission'
+             AND status = 'PUBLISHED'
+             AND upsell_sent_at IS NULL
+             AND created_at < NOW() - INTERVAL '2 hours'""",
     ]
     try:
         with engine.connect() as conn:
