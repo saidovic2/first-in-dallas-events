@@ -9,6 +9,7 @@ from bs4 import BeautifulSoup
 from datetime import datetime
 from dateutil import parser as date_parser
 from typing import List, Dict, Optional
+from utils.timezone import ensure_utc
 import re
 
 
@@ -125,8 +126,8 @@ class PerotMuseumExtractor:
             
             description = data.get('description', '')
             
-            # Parse dates
-            start_at = date_parser.parse(start_date)
+            # Parse dates (venue-local -> UTC; ensure_utc is safe for tz-aware too)
+            start_at = ensure_utc(date_parser.parse(start_date))
             
             # Skip past events - keep today and future events
             from datetime import datetime, timezone
@@ -139,7 +140,7 @@ class PerotMuseumExtractor:
             end_at = None
             if data.get('endDate'):
                 try:
-                    end_at = date_parser.parse(data.get('endDate'))
+                    end_at = ensure_utc(date_parser.parse(data.get('endDate')))
                 except:
                     pass
             
@@ -224,7 +225,7 @@ class PerotMuseumExtractor:
                 print(f"      ⚠️  No date found in HTML")
                 return None  # Skip if no date found
             
-            start_at = date_parser.parse(date_match.group(1))
+            start_at = ensure_utc(date_parser.parse(date_match.group(1)))
             
             # Get image
             image_url = None
