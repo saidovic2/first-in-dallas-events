@@ -61,6 +61,53 @@ async def sync_eventbrite_dallas(
         print(f"Error in sync_eventbrite_dallas: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
 
+@router.post("/ticketmaster/dallas")
+async def sync_ticketmaster_dallas(
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Sync events from the Ticketmaster Discovery API (Dallas, TX).
+    Concerts, sports, big touring shows and arts - the "hot" tier.
+    """
+    try:
+        task_data = {
+            "url": "bulk:ticketmaster:dallas",
+            "source_type": "ticketmaster_bulk",
+            "status": "queued"
+        }
+
+        task_id = redis_client.incr("task_counter")
+        redis_client.lpush("extraction_queue", json.dumps({
+            "task_id": task_id,
+            **task_data
+        }))
+
+        from models.task import Task
+        task = Task(
+            url=task_data["url"],
+            source_type=task_data["source_type"],
+            status=task_data["status"]
+        )
+        db.add(task)
+        db.commit()
+
+        return {
+            "message": "Ticketmaster Dallas sync started",
+            "task_id": task.id,
+            "status": "queued",
+            "source": "Ticketmaster Discovery API",
+            "focus": "Concerts, sports, touring shows, arts",
+            "categories": ["Music & Concerts", "Sports", "Arts & Theatre", "Movies & Film"]
+        }
+
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        print(f"Error in sync_ticketmaster_dallas: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 @router.post("/dallas-arboretum")
 async def sync_dallas_arboretum(
     background_tasks: BackgroundTasks,

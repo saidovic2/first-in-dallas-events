@@ -41,6 +41,7 @@ EVENT_SOURCES = [
     {"name": "Fair Park", "type": "fair_park", "url": "https://fairpark.org/events/"},
     {"name": "House of Blues", "type": "house_of_blues", "url": "https://www.houseofblues.com/dallas"},
     {"name": "Factory Deep Ellum", "type": "factory_deep_ellum", "url": "https://www.factorydeepellum.com/events"},
+    {"name": "Ticketmaster Dallas", "type": "ticketmaster_bulk", "url": "bulk:ticketmaster:dallas"},
 ]
 
 
@@ -90,10 +91,11 @@ async def sync_all_sources():
     logger.info(f"\n✓ Queued {len(queued_tasks)} sync tasks")
     for name, task_id in queued_tasks:
         logger.info(f"  - {name} (Task #{task_id})")
-    
-    # Wait a bit, then trigger auto-publish
-    await asyncio.sleep(300)  # Wait 5 minutes for syncs to complete
-    await auto_publish_new_events()
+
+    # NOTE: auto-publish is intentionally disabled. Synced events stay DRAFT
+    # and are reviewed/published manually from the hub. The auto_publish_new_events()
+    # function below is retained for manual/optional use only — it is no longer
+    # called automatically here or scheduled as a job.
 
 
 async def auto_publish_new_events():
@@ -268,15 +270,9 @@ def start_scheduler():
         replace_existing=True
     )
     
-    # Auto-publish check: Every hour at :30 minutes (backup)
-    scheduler.add_job(
-        auto_publish_new_events,
-        CronTrigger(minute=30, timezone='America/Chicago'),
-        id='hourly_publish',
-        name='Hourly Auto-Publish Check',
-        replace_existing=True
-    )
-    
+    # Auto-publish is intentionally NOT scheduled. Synced events stay DRAFT
+    # and are published manually from the hub (quality-review gate).
+
     # Daily cleanup: 2 AM Central Time (removes events before today)
     scheduler.add_job(
         cleanup_old_events,
@@ -301,13 +297,12 @@ def start_scheduler():
     logger.info("="*80)
     logger.info("📅 Schedule:")
     logger.info("  - Hourly Sync: Every hour at :00 (CT)")
-    logger.info("  - Hourly Auto-Publish: Every hour at :30 (CT)")
     logger.info("  - Daily Cleanup: 2:00 AM Central Time")
     logger.info("  - Featured Upsell Emails: Every 5 minutes")
     logger.info("="*80)
     logger.info("\n✓ Scheduler is now running in background...")
-    logger.info("✓ Events will auto-sync and publish EVERY HOUR")
-    logger.info("✓ No manual intervention needed!\n")
+    logger.info("✓ Events auto-sync EVERY HOUR and are saved as DRAFT")
+    logger.info("✓ Review and publish events manually from the hub\n")
 
 
 def stop_scheduler():

@@ -103,6 +103,10 @@ def process_task(task_data):
             # Factory Deep Ellum sync
             from extractors.factory_deep_ellum import extract_factory_deep_ellum_events
             events = extract_factory_deep_ellum_events()
+        elif source_type == "ticketmaster_bulk" and url == "bulk:ticketmaster:dallas":
+            # Ticketmaster Discovery API sync (concerts, sports, big shows)
+            from extractors.ticketmaster import extract_ticketmaster_events
+            events = extract_ticketmaster_events()
         # Try different extraction methods based on source type
         elif source_type == "ics":
             events = extract_ics(url)
@@ -142,6 +146,8 @@ def process_task(task_data):
                 event_source_type = "HOUSE_OF_BLUES"
             elif source_type == "factory_deep_ellum_bulk":
                 event_source_type = "FACTORY_DEEP_ELLUM"
+            elif source_type == "ticketmaster_bulk":
+                event_source_type = "TICKETMASTER"
             
             saved_count = 0
             skipped_count = 0
