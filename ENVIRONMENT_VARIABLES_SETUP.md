@@ -30,7 +30,7 @@ EVENTBRITE_API_TOKEN=MOZFNTBR4O22QQV33X2C
 
 # Supabase (for image storage)
 SUPABASE_URL=https://jwlvikkbcjrnzsvhyfgy.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp3bHZpa2tiY2pybnpzdmh5Zmd5Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2MTQ2Mzc3MiwiZXhwIjoyMDc3MDM5NzcyfQ.hw6S9WncejbjqQG13hR3AYtFbldw3H5miuLQHpy6NIY
+SUPABASE_SERVICE_ROLE_KEY=<ROTATED-service_role-key-see-Supabase-dashboard>
 
 # Database (should already be there)
 DATABASE_URL=postgresql://...  # (already configured by Railway)
@@ -67,7 +67,7 @@ REDIS_URL=redis://...  # (check if this exists, if not add Redis service)
 
 #### **Variable 3: NEXT_PUBLIC_SUPABASE_ANON_KEY**
 - **Key**: `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- **Value**: `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp3bHZpa2tiY2pybnpzdmh5Zmd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjE0NjM3NzIsImV4cCI6MjA3NzAzOTc3Mn0.mRluKwZ2B0qg0Z8YGYCx4QRFMP5WwxiTef_olGDEJS4`
+- **Value**: `<anon-key-see-Supabase-dashboard>`
 - **Environments**: ✅ Production, ✅ Preview, ✅ Development
 
 ### **After Adding Variables:**

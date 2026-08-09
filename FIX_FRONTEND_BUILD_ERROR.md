@@ -55,7 +55,7 @@ Make sure these are set in **Variables** tab:
 NODE_ENV = production
 NEXT_PUBLIC_API_URL = <first-in-dallas-events domain>
 NEXT_PUBLIC_SUPABASE_URL = https://jwlvikkbcjrnzsvhyfgy.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp3bHZpa2tiY2pybnpzdmh5Zmd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjE0NjM3NzIsImV4cCI6MjA3NzAzOTc3Mn0.mRluKwZ2B0qg0Z8YGYCx4QRFMP5WwxiTef_olGDEJS4
+NEXT_PUBLIC_SUPABASE_ANON_KEY = <anon-key-see-Supabase-dashboard>
 ```
 
 ### Step 4: Networking/Port Configuration

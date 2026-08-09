@@ -372,12 +372,13 @@ def generate_google_maps_embed(venue: str, address: str, city: str) -> str:
     
     location_query = ", ".join(location_parts)
     encoded_query = urllib.parse.quote(location_query)
-    
+    api_key = os.getenv("GOOGLE_MAPS_API_KEY", "")
+
     # Return responsive iframe embed
     return f"""
     <div style="position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; max-width: 100%; margin: 20px 0;">
-        <iframe 
-            src="https://www.google.com/maps/embed/v1/place?key=AIzaSyBFw0Qbyq9zTFTd-tUY6dZWTgaQzuU17R8&q={encoded_query}"
+        <iframe
+            src="https://www.google.com/maps/embed/v1/place?key={api_key}&q={encoded_query}"
             style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;"
             allowfullscreen=""
             loading="lazy"
