@@ -25,13 +25,17 @@ Env:
 
 import os
 import requests
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from urllib.parse import quote
 from dateutil import parser as date_parser
 
 from utils.timezone import ensure_utc
 
 DISCOVERY_URL = "https://app.ticketmaster.com/discovery/v2/events.json"
+
+# Drop events dated absurdly far out (placeholder/TBA listings, e.g. 2038/2039).
+# Real Dallas listings rarely go past ~12 months; 15 gives headroom.
+MAX_MONTHS_AHEAD = 15
 
 # First in Dallas impact.com deep link: prefix + URL-encoded destination.
 DEFAULT_AFFILIATE_PREFIX = "https://ticketmaster.evyy.net/c/6497023/264167/4272?u="
@@ -156,7 +160,10 @@ def extract_ticketmaster_events(city="Dallas", state_code="TX",
         print("⚠️  TICKETMASTER_API_KEY not set. Cannot sync Ticketmaster events.")
         return []
 
-    now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    now = datetime.now(timezone.utc)
+    now_utc = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    end_utc = (now + timedelta(days=MAX_MONTHS_AHEAD * 30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    cutoff = now + timedelta(days=MAX_MONTHS_AHEAD * 30)
     events = []
     # Collapse recurring timed-entry slots: keep the earliest start per
     # (title, calendar date). Key -> index into `events`.
@@ -173,6 +180,7 @@ def extract_ticketmaster_events(city="Dallas", state_code="TX",
             "page": page,
             "sort": "date,asc",
             "startDateTime": now_utc,
+            "endDateTime": end_utc,
         }
         try:
             resp = requests.get(DISCOVERY_URL, params=params, timeout=20)
@@ -190,6 +198,9 @@ def extract_ticketmaster_events(city="Dallas", state_code="TX",
             try:
                 ev = _transform(tm_event)
                 if not ev or not ev["title"]:
+                    continue
+                # Drop placeholder/TBA listings dated absurdly far out.
+                if date_parser.parse(ev["start_at"]) > cutoff:
                     continue
                 key = (ev["title"].strip().lower(), ev["start_at"][:10])
                 prev = seen.get(key)
